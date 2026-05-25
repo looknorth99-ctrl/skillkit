@@ -56,7 +56,8 @@ AI 会调用 `skillkit create` 自动生成技能并注册。
 
 ---
 
-### 手动安装（可选，给想了解细节的人）
+<details>
+<summary><strong>手动安装（可选）</strong></summary>
 
 ### 前置要求
 
@@ -104,396 +105,51 @@ go build -o skillkit ./cmd/skillkit/
 # skillkit version 0.1.0
 ```
 
----
-
-## 📂 技能放在哪里
-
-这是最重要的事情：**技能放在 SkillKit 目录下的 `skills/` 文件夹里**。
-
-```
-skillkit/                    ← 你 clone 下来的仓库
-├── skillkit                 ← 编译出来的可执行文件
-├── skills/                  ← ⭐ 所有技能都放这里
-│   ├── weekly-report/       ← 技能1：写周报
-│   │   ├── manifest.yaml
-│   │   ├── SKILL.md
-│   │   └── workflow.yaml
-│   ├── code-review/         ← 技能2：代码审查
-│   │   ├── manifest.yaml
-│   │   └── SKILL.md
-│   └── deploy-check/        ← 技能3：部署检查
-│       ├── manifest.yaml
-│       └── SKILL.md
-├── examples/                ← 自带的示例技能（可参考）
-└── ...
-```
-
-### 规则
-
-1. **每个技能 = 一个文件夹**，文件夹名就是技能名
-2. **文件夹里至少有两个文件：** `manifest.yaml`（身份证）+ `SKILL.md`（AI指令）
-3. **放好后要注册**才能被路由匹配到（用 `create` 命令会自动注册）
-
-### 技能可以放在任意位置
-
-虽然推荐放在 `skills/` 目录下，但实际上技能可以放在任何地方，只要注册时指定正确路径：
-
-```bash
-# 放在 skills/ 下（推荐）
-./skillkit register ./skills/my-skill
-
-# 放在其他位置也行
-./skillkit register /home/user/my-skills/code-review
-./skillkit register ../another-project/skills/deploy-check
-```
-
-SkillKit 注册时会记住技能的绝对路径，后续 route/load/run 时会自动找到它。
+</details>
 
 ---
 
-## 🎯 使用方法
+## 🎯 使用
 
-SkillKit 的核心工作流只有 3 步：**创建技能 → 路由匹配 → 执行技能**
+安装完成后，你就可以直接跟 AI 说需求了：
 
-### 第 1 步：创建技能
-
-```bash
-./skillkit create \
-  --name "weekly-report" \
-  --desc "生成工作周报" \
-  --triggers "写周报,周报,weekly report,总结本周工作"
+```
+你: "帮我写个周报"           → AI 自动匹配周报技能，收集 git log，生成周报
+你: "审查一下这段代码"        → AI 自动匹配代码审查技能，按规范审查
+你: "部署前帮我检查一下"      → AI 自动匹配部署检查技能，逐项检查
+你: "今天天气怎么样"          → 没有匹配到技能，AI 用自己的通用能力回答
 ```
 
-这条命令会自动在 `skills/` 目录下完成所有事情：
-- ✅ 创建 `skills/weekly-report/` 目录
-- ✅ 生成 `skills/weekly-report/manifest.yaml`（技能身份证）
-- ✅ 生成 `skills/weekly-report/SKILL.md`（AI 指令模板）
-- ✅ 注册到 SkillKit（立即可用，无需额外操作）
-
-> 💡 用 `create` 命令创建的技能会自动放在 `skills/` 下并自动注册，你不需要关心路径问题。
-
-### 第 2 步：路由匹配（AI 调用）
-
-当用户说了一句话，AI 调用 SkillKit 判断该用哪个技能：
-
-```bash
-./skillkit route "帮我写个周报"
-# ✅ 匹配成功! 技能: weekly-report, 层级: L1, 置信度: 1.00
-```
-
-```bash
-./skillkit route "总结一下这周做了啥"
-# ✅ 匹配成功! 技能: weekly-report, 层级: L2, 置信度: 0.85
-```
-
-```bash
-./skillkit route "今天天气怎么样"
-# ❌ 未匹配到任何技能
-```
-
-### 第 3 步：加载并执行
-
-```bash
-# 加载技能内容（AI 读取指令）
-./skillkit load weekly-report
-
-# 执行工作流（如果技能有多步流程）
-./skillkit run weekly-report
-```
-
-### 管理技能
-
-```bash
-# 查看所有已注册技能
-./skillkit list
-
-# 注销一个技能
-./skillkit unregister weekly-report
-
-# 校验技能格式是否正确
-./skillkit validate ./skills/weekly-report
-```
+**你不需要知道背后的命令是什么，AI 会自动处理。**
 
 ---
 
-## ➕ 如何创建新技能
+## 🔍 原理（30 秒了解）
 
-### 方式一：一条命令创建（推荐）
+AI 收到你的请求后，背后发生了什么：
 
-```bash
-./skillkit create \
-  --name "code-review" \
-  --desc "Go 代码审查" \
-  --triggers "代码审查,code review,帮我看看代码,review" \
-  --tags "Go,代码质量" \
-  --content "# 代码审查技能\n\n## 审查要点\n1. 命名规范\n2. 错误处理\n3. 并发安全"
+```
+你: "帮我写个周报"
+     │
+     ▼
+AI 调用 skillkit route "帮我写个周报"
+     │ → 匹配到 weekly-report 技能（1ms）
+     ▼
+AI 调用 skillkit run weekly-report
+     │ → 获取执行步骤：收集git → 分类 → 生成 → 确认
+     ▼
+AI 按步骤执行，输出周报给你
 ```
 
-参数说明：
-
-| 参数 | 必须 | 说明 |
-|------|------|------|
-| `--name` | ✅ | 技能唯一标识（英文，用连字符） |
-| `--desc` | ✅ | 一句话描述这个技能干什么 |
-| `--triggers` | ✅ | 触发词，逗号分隔（用户说这些词就会匹配到） |
-| `--tags` | ❌ | 分类标签，逗号分隔 |
-| `--content` | ❌ | SKILL.md 的内容（不传则生成模板） |
-
-### 方式二：手动创建（完全自定义）
-
-**第 1 步：** 创建目录
-
-```bash
-mkdir -p skills/my-skill
-```
-
-**第 2 步：** 创建 `manifest.yaml`（技能身份证）
-
-```yaml
-# skills/my-skill/manifest.yaml
-name: my-skill
-version: 1.0.0
-description: "这个技能是干什么的"
-tags: [标签1, 标签2]
-triggers: [触发词1, 触发词2, 触发词3]
-deps: []  # 依赖其他技能，没有就留空
-```
-
-**第 3 步：** 创建 `SKILL.md`（告诉 AI 怎么执行）
-
-```markdown
-# My Skill
-
-## 触发条件
-当用户提到 XX 时使用本技能
-
-## 执行步骤
-1. 第一步做什么
-2. 第二步做什么
-3. 第三步做什么
-
-## 注意事项
-- 注意点 1
-- 注意点 2
-```
-
-**第 4 步：** （可选）创建 `workflow.yaml`（多步工作流）
-
-```yaml
-# skills/my-skill/workflow.yaml
-name: my-workflow
-steps:
-  - id: step1
-    type: action
-    name: "收集信息"
-    instruction: "先收集需要的信息"
-
-  - id: step2
-    type: action
-    name: "处理数据"
-    instruction: "对信息进行处理"
-
-  - id: step3
-    type: checkpoint
-    name: "用户确认"
-    instruction: "展示结果给用户，等待确认"
-```
-
-**第 5 步：** 注册
-
-```bash
-./skillkit register ./skills/my-skill
-```
-
-### 方式三：批量注册
-
-如果你有一个目录下放了很多技能：
-
-```bash
-skills/
-├── code-review/
-├── weekly-report/
-├── deploy-check/
-└── go-naming/
-```
-
-一条命令全部注册：
-
-```bash
-./skillkit register-all ./skills/
-```
-
----
-
-## 💡 实际例子
-
-### 例子 1：周报技能
-
-```bash
-./skillkit create \
-  --name "weekly-report" \
-  --desc "生成工作周报，自动收集 Git 提交和文件变更" \
-  --triggers "写周报,周报,weekly report,总结本周,本周工作总结"
-```
-
-然后编辑生成的 `skills/weekly-report/SKILL.md`，写入具体指令：
-
-```markdown
-# 周报生成
-
-## 执行步骤
-1. 运行 `git log --oneline --since="7 days ago"` 获取本周提交
-2. 按项目/模块分类整理
-3. 生成周报模板：【本周完成】【下周计划】【风险事项】
-4. 展示给用户确认
-```
-
-### 例子 2：代码审查技能
-
-```bash
-./skillkit create \
-  --name "code-review" \
-  --desc "审查 Go 代码的命名、错误处理和并发安全" \
-  --triggers "代码审查,code review,审查代码,帮我review,看看代码"
-```
-
-### 例子 3：部署检查技能
-
-```bash
-./skillkit create \
-  --name "deploy-check" \
-  --desc "部署前的检查清单" \
-  --triggers "部署,上线,发布,deploy,上线检查"
-```
-
----
-
-## 🎬 完整 Demo：从零到跑通（5 分钟）
-
-假设你是一个完全的新手，以下是从安装到让 AI 用上 SkillKit 的完整过程：
-
-### 场景：让 CodeBuddy AI 学会"写周报"
-
-```bash
-# ===== 第一步：安装 =====
-
-# 确保有 Go（没有的话：brew install go）
-go version
-
-# 克隆项目
-git clone https://github.com/looknorth99-ctrl/skillkit.git
-cd skillkit
-
-# 编译
-go build -o skillkit ./cmd/skillkit/
-
-# 验证
-./skillkit --version
-# skillkit version 0.1.0 ✅
-
-
-# ===== 第二步：创建你的第一个技能 =====
-
-# 创建一个"写周报"技能
-./skillkit create \
-  --name "weekly-report" \
-  --desc "收集本周 Git 提交记录，生成工作周报" \
-  --triggers "写周报,周报,weekly report,总结本周,本周总结"
-
-# 输出：
-# ✅ 技能 weekly-report 创建成功!
-# 📁 目录: skills/weekly-report/
-# 📄 manifest.yaml ✓
-# 📄 SKILL.md ✓
-# 📋 已自动注册
-
-
-# ===== 第三步：验证技能工作正常 =====
-
-# 查看注册列表
-./skillkit list
-# 已注册技能 (1 个):
-#   weekly-report  v1.0.0  "收集本周Git提交记录，生成工作周报"
-
-# 测试路由匹配
-./skillkit route "帮我写个周报"
-# ✅ 匹配成功! 技能: weekly-report, 层级: L1, 置信度: 1.00
-
-./skillkit route "总结一下这周做了什么"
-# ✅ 匹配成功! 技能: weekly-report, 层级: L2, 置信度: 0.72
-
-./skillkit route "明天几点开会"
-# ❌ 未匹配到任何技能（正确！这不是任何技能的范围）
-
-
-# ===== 第四步：让 AI 能用上 =====
-
-# 方法：把 skillkit/ 目录放到你的项目根目录下
-# 假设你的项目在 ~/my-project/
-cp -r ../skillkit ~/my-project/skillkit
-
-# 或者如果你就在项目里开发，已经在正确位置了
-# 现在用 CodeBuddy / Cursor 打开项目，AI 自动就能看到 SKILL.md
-
-
-# ===== 第五步：使用！ =====
-
-# 现在跟 AI 说："帮我写个周报"
-# AI 会自动：
-#   1. 调用 skillkit route "帮我写个周报" → 匹配到 weekly-report
-#   2. 调用 skillkit load weekly-report → 读取技能指令
-#   3. 按指令帮你收集 git log、整理周报
-```
-
-### 想加更多技能？
-
-```bash
-# 再创建几个
-./skillkit create --name "code-review" --desc "代码审查" --triggers "审查代码,code review,帮我review"
-./skillkit create --name "deploy-check" --desc "上线前检查" --triggers "部署,上线,发布,deploy"
-./skillkit create --name "bug-fix" --desc "排查Bug思路" --triggers "报错,bug,出错了,异常"
-
-# 查看全部
-./skillkit list
-# 已注册技能 (4 个):
-#   weekly-report  v1.0.0  ...
-#   code-review    v1.0.0  ...
-#   deploy-check   v1.0.0  ...
-#   bug-fix        v1.0.0  ...
-
-# 每个技能创建后，记得编辑 skills/<name>/SKILL.md 写入具体的 AI 指令
-# 比如 skills/code-review/SKILL.md 里写：审查时关注命名、错误处理、并发安全...
-```
-
-### 常见问题
-
-| 问题 | 解决 |
-|------|------|
-| `go: command not found` | 没装 Go，运行 `brew install go`（macOS）|
-| `./skillkit: permission denied` | 运行 `chmod +x ./skillkit` |
-| AI 没有调用 skillkit | 确认 SKILL.md 在项目目录中被 AI 读取到了 |
-| 路由匹配不到 | 检查 triggers 是否覆盖了用户可能说的话 |
-| 想改技能内容 | 直接编辑 `skills/<name>/SKILL.md` 即可，无需重新注册 |
-
----
-
-## 🔍 路由是怎么工作的
-
-SkillKit 用三层策略来匹配用户意图：
+**三层匹配策略：**
 
 | 层级 | 方法 | 速度 | 说明 |
 |------|------|------|------|
-| **L1** | 关键词精确匹配 | <1ms | 用户说的话包含 triggers 里的词 → 直接命中 |
-| **L2** | TF-IDF 语义匹配 | ~5ms | 用户说的话和技能描述语义相近 → 算相似度 |
-| **L3** | LLM 兜底 | 预留 | 以上都没命中 → 交给大模型判断 |
+| L1 | 关键词匹配 | <1ms | 你说的话包含技能的触发词 → 直接命中 |
+| L2 | 语义匹配 | ~5ms | 换了说法但意思相近 → TF-IDF 算相似度 |
+| L3 | LLM 兜底 | 预留 | 以上都没中 → 交给大模型判断 |
 
-实际效果：
-
-```bash
-./skillkit route "写周报"           → L1 命中（精确匹配 triggers）
-./skillkit route "总结这周干了啥"    → L2 命中（语义相近）
-./skillkit route "明天天气如何"      → 未命中
-```
+90% 的请求在 L1 就搞定了。
 
 ---
 
@@ -501,42 +157,75 @@ SkillKit 用三层策略来匹配用户意图：
 
 | 指标 | 数值 |
 |------|------|
-| L1 匹配延迟 | <1ms |
-| L2 匹配延迟 | ~5ms |
-| 单技能 Prompt 占用 | ~200 token |
-| 路由准确率 | 95%+ |
+| 匹配延迟 | <1ms（L1）/ ~5ms（L2） |
+| Prompt 占用 | ~200 token（对比不用 SkillKit 的 3200+ token） |
+| 匹配准确率 | 95%+ |
 | 可承载技能数 | 500+ |
-
-**对比分析：**
-
-| 方案 | Prompt 大小 | 响应延迟 | 准确性 |
-|------|------------|----------|--------|
-| 全量塞 Prompt（50 技能） | 3200+ token | 慢（上下文长） | 容易搞混 |
-| SkillKit 按需加载 | ~200 token | 快（只看一个技能） | 精准匹配 |
-
-SkillKit 将 Prompt 占用降低 **16 倍**，同时通过确定性路由保证匹配准确率 95%+。
 
 ---
 
-## 📁 项目结构
+<details>
+<summary><strong>📖 技术细节（开发者点击展开）</strong></summary>
+
+## 手动安装
+
+```bash
+# 前置：需要 Go 1.18+（brew install go）
+git clone https://github.com/looknorth99-ctrl/skillkit.git
+cd skillkit
+go build -o skillkit ./cmd/skillkit/
+./skillkit --version
+```
+
+## 手动创建技能
+
+```bash
+./skillkit create \
+  --name "code-review" \
+  --desc "Go 代码审查" \
+  --triggers "代码审查,code review,帮我看看代码" \
+  --tags "Go,代码质量"
+```
+
+## 技能目录结构
 
 ```
-skillkit/
-├── cmd/skillkit/main.go       ← 程序入口
-├── pkg/                        ← 核心模块
-│   ├── router/                ← 路由器（判断用哪个技能）
-│   ├── registry/              ← 注册中心（管理技能列表）
-│   ├── loader/                ← 加载器（按需读取+缓存）
-│   └── engine/                ← 引擎（工作流编排）
-├── internal/                   ← 内部实现
-│   ├── commands/              ← CLI 命令
-│   ├── tokenizer/             ← 中文分词
-│   └── tfidf/                 ← 相似度算法
-├── examples/                   ← 示例技能
-├── skills/                     ← 你创建的技能放这里
-├── SKILL.md                    ← AI 使用说明
-└── README.md
+skillkit/skills/
+├── weekly-report/
+│   ├── manifest.yaml    ← 技能身份证（名称、触发词、依赖）
+│   ├── SKILL.md         ← AI 执行指令
+│   └── workflow.yaml    ← 多步工作流（可选）
+└── code-review/
+    ├── manifest.yaml
+    └── SKILL.md
 ```
+
+## 全部 CLI 命令
+
+| 命令 | 功能 |
+|------|------|
+| `create` | 一键创建技能（目录+manifest+SKILL.md+自动注册） |
+| `register` | 手动注册一个技能 |
+| `register-all` | 批量注册目录下所有技能 |
+| `unregister` | 注销技能 |
+| `list` | 列出所有已注册技能 |
+| `route` | 路由匹配（根据输入找技能） |
+| `load` | 加载技能内容 |
+| `run` | 执行工作流 |
+| `validate` | 校验技能格式 |
+| `stats` | 使用统计 |
+| `migrate` | 从旧格式迁移 |
+
+## AI 接入方式
+
+| AI 工具 | 方法 |
+|---------|------|
+| CodeBuddy | 把 `skillkit/` 放项目根目录，自动识别 |
+| Cursor | SKILL.md 内容复制到 `.cursorrules` |
+| Windsurf | SKILL.md 内容复制到 `.windsurfrules` |
+| 其他 | SKILL.md 内容加入 System Prompt |
+
+</details>
 
 ---
 
