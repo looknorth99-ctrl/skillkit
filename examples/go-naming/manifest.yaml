@@ -1,0 +1,29 @@
+name: go-naming
+version: 1.0.0
+description: "Go 语言命名规范指导，包含变量、函数、接口、包的命名规则"
+author: team
+tags:
+  - Go
+  - 命名
+  - 规范
+  - naming
+  - 代码风格
+triggers:
+  - Go命名
+  - go naming
+  - 变量名
+  - 函数名
+  - 接口命名
+  - 包名规范
+  - 取名
+  - 命名规范
+inputs:
+  - name: code_context
+    description: "需要命名建议的代码上下文"
+    required: false
+outputs:
+  - name: suggestion
+    description: "命名建议"
+    required: true
+deps: []
+has_workflow: false

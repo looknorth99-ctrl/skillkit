@@ -1,0 +1,51 @@
+name: weekly-report-flow
+description: "周报生成工作流：收集→分类→生成→确认→保存"
+steps:
+  - id: confirm-range
+    name: 确认时间范围
+    type: action
+    action: "询问用户要写哪周的周报，默认本周"
+    description: "如果用户已明确说了时间范围，跳过此步"
+
+  - id: collect
+    name: 收集材料
+    type: parallel
+    description: "同时收集多个来源的信息"
+    deps: [confirm-range]
+    parallel:
+      - id: git-log
+        name: 收集 Git 记录
+        type: action
+        action: "执行 git log --oneline --since='last monday' 获取本周提交"
+      - id: docs
+        name: 收集文档变更
+        type: action
+        action: "检查最近修改的文档文件"
+      - id: meetings
+        name: 收集会议记录
+        type: action
+        action: "查看日历中本周的会议"
+
+  - id: classify
+    name: 按项目分类
+    type: action
+    action: "将收集到的所有材料按项目/模块维度归类整理"
+    deps: [collect]
+
+  - id: generate
+    name: 生成周报
+    type: action
+    action: "按照 SKILL.md 中的模板格式生成周报"
+    deps: [classify]
+
+  - id: review
+    name: 用户确认
+    type: checkpoint
+    message: "周报已生成，请确认内容是否正确？如需修改请说明。"
+    deps: [generate]
+
+  - id: save
+    name: 保存文件
+    type: action
+    action: "将确认后的周报保存到用户指定位置"
+    deps: [review]

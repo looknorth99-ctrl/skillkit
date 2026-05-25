@@ -1,0 +1,29 @@
+name: weekly-report
+version: 1.0.0
+description: "帮用户生成周报，自动收集 Git 记录和会议信息，按项目分类整理"
+author: team
+tags:
+  - 周报
+  - 汇报
+  - 总结
+  - weekly
+triggers:
+  - 周报
+  - 写周报
+  - weekly report
+  - 总结本周
+  - 本周工作
+  - 汇报工作
+inputs:
+  - name: time_range
+    description: "时间范围，默认本周"
+    required: false
+  - name: format
+    description: "输出格式偏好"
+    required: false
+outputs:
+  - name: report
+    description: "生成的周报文件"
+    required: true
+deps: []
+has_workflow: true
