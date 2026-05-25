@@ -50,6 +50,113 @@ go build -o skillkit ./cmd/skillkit/
 
 ---
 
+## 🤖 怎么接入 AI 使用
+
+SkillKit 不是一个独立运行的程序，它是**给 AI 用的工具**。你需要告诉 AI："你有一个叫 SkillKit 的工具可以用"。
+
+### 接入方式 1：CodeBuddy / Cursor / Claude 等 IDE AI（推荐）
+
+把 SkillKit 目录下的 `SKILL.md` 文件配置为 AI 的 Skill/Rule/System Prompt：
+
+**CodeBuddy：**
+```
+1. 把 skillkit/ 目录放在你的项目中（或全局位置）
+2. CodeBuddy 会自动读取目录下的 SKILL.md 作为技能指令
+3. AI 就知道了怎么调用 skillkit 命令
+```
+
+**Cursor / Windsurf：**
+```
+1. 把 SKILL.md 的内容复制到项目根目录的 .cursorrules 或 .windsurfrules 文件中
+2. 或者在 Settings → Rules 里添加 SKILL.md 的内容
+```
+
+**其他 AI 工具：**
+```
+1. 把 SKILL.md 的内容添加到 AI 的 System Prompt 中
+2. 确保 AI 有权限执行 shell 命令（调用 ./skillkit）
+```
+
+### 接入方式 2：作为命令行工具（MCP / Function Calling）
+
+如果你的 AI 支持 Function Calling 或 MCP（Model Context Protocol），可以把 SkillKit 的命令注册为可调用函数：
+
+```json
+{
+  "name": "skillkit_route",
+  "description": "根据用户输入匹配最合适的技能",
+  "parameters": {
+    "query": { "type": "string", "description": "用户的原始输入" }
+  },
+  "command": "./skillkit route \"{query}\" --json"
+}
+```
+
+### 接入后 AI 的工作流程
+
+配置完成后，AI 收到用户请求时会自动走这个流程：
+
+```
+用户说: "帮我写个周报"
+         │
+         ▼
+┌─ AI 调用 skillkit route "帮我写个周报" --json ─────────┐
+│                                                         │
+│  返回: { "matched": true,                              │
+│          "skill_id": "weekly-report",                  │
+│          "level": "L1",                                │
+│          "confidence": 1.0 }                           │
+└─────────────────────────────────────────────────────────┘
+         │
+         ▼ 匹配成功
+┌─ AI 调用 skillkit run weekly-report --json ────────────┐
+│                                                         │
+│  返回: [ {step: "收集Git记录"},                         │
+│          {step: "按项目分类"},                          │
+│          {step: "生成周报"},                            │
+│          {step: "用户确认"} ]                           │
+└─────────────────────────────────────────────────────────┘
+         │
+         ▼
+┌─ AI 按步骤执行 ───────────────────────────────────────┐
+│  1. 运行 git log 收集本周提交                           │
+│  2. 整理分类                                           │
+│  3. 生成周报文本                                       │
+│  4. 展示给用户确认                                     │
+└─────────────────────────────────────────────────────────┘
+```
+
+如果 route 返回 `"matched": false`，AI 就不走技能流程，直接用自己的通用能力回答。
+
+### 最简接入：3 分钟搞定
+
+如果你只是想快速试试效果：
+
+```bash
+# 1. 编译
+cd skillkit && go build -o skillkit ./cmd/skillkit/
+
+# 2. 注册示例技能
+./skillkit register ./examples/weekly-report
+./skillkit register ./examples/go-naming
+
+# 3. 把 SKILL.md 的内容贴进 AI 的 System Prompt / Rules
+
+# 4. 跟 AI 说 "帮我写个周报"，观察 AI 是否调用了 skillkit
+```
+
+### 关键点
+
+| 问题 | 答案 |
+|------|------|
+| AI 怎么知道有 SkillKit？ | 通过 SKILL.md 告诉它（配置为 Rule/Prompt） |
+| AI 怎么调用 SkillKit？ | 执行 shell 命令 `./skillkit route/load/run` |
+| 用户能感知到 SkillKit 吗？ | 不能，用户只觉得"AI 变聪明了" |
+| 没匹配到技能怎么办？ | AI 用自己的通用能力回答，和平常一样 |
+| 需要联网吗？ | 不需要，纯本地运行 |
+
+---
+
 ## 📂 技能放在哪里
 
 这是最重要的事情：**技能放在 SkillKit 目录下的 `skills/` 文件夹里**。
@@ -329,25 +436,6 @@ SkillKit 用三层策略来匹配用户意图：
 ./skillkit route "总结这周干了啥"    → L2 命中（语义相近）
 ./skillkit route "明天天气如何"      → 未命中
 ```
-
----
-
-## 🤖 AI 怎么调用 SkillKit
-
-AI 助手（如 CodeBuddy）的调用流程：
-
-```
-1. 用户说了一句话
-2. AI 调用: ./skillkit route "用户的话" --json
-3. 如果匹配到技能:
-   - AI 调用: ./skillkit load <技能名> --json  ← 获取指令
-   - AI 调用: ./skillkit run <技能名> --json   ← 获取工作流步骤
-   - AI 按步骤执行
-4. 如果没匹配到:
-   - AI 用自己的通用能力回答
-```
-
-`--json` 参数让输出变成结构化 JSON，方便 AI 程序化解析。
 
 ---
 
