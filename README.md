@@ -50,6 +50,51 @@ go build -o skillkit ./cmd/skillkit/
 
 ---
 
+## 📂 技能放在哪里
+
+这是最重要的事情：**技能放在 SkillKit 目录下的 `skills/` 文件夹里**。
+
+```
+skillkit/                    ← 你 clone 下来的仓库
+├── skillkit                 ← 编译出来的可执行文件
+├── skills/                  ← ⭐ 所有技能都放这里
+│   ├── weekly-report/       ← 技能1：写周报
+│   │   ├── manifest.yaml
+│   │   ├── SKILL.md
+│   │   └── workflow.yaml
+│   ├── code-review/         ← 技能2：代码审查
+│   │   ├── manifest.yaml
+│   │   └── SKILL.md
+│   └── deploy-check/        ← 技能3：部署检查
+│       ├── manifest.yaml
+│       └── SKILL.md
+├── examples/                ← 自带的示例技能（可参考）
+└── ...
+```
+
+### 规则
+
+1. **每个技能 = 一个文件夹**，文件夹名就是技能名
+2. **文件夹里至少有两个文件：** `manifest.yaml`（身份证）+ `SKILL.md`（AI指令）
+3. **放好后要注册**才能被路由匹配到（用 `create` 命令会自动注册）
+
+### 技能可以放在任意位置
+
+虽然推荐放在 `skills/` 目录下，但实际上技能可以放在任何地方，只要注册时指定正确路径：
+
+```bash
+# 放在 skills/ 下（推荐）
+./skillkit register ./skills/my-skill
+
+# 放在其他位置也行
+./skillkit register /home/user/my-skills/code-review
+./skillkit register ../another-project/skills/deploy-check
+```
+
+SkillKit 注册时会记住技能的绝对路径，后续 route/load/run 时会自动找到它。
+
+---
+
 ## 🎯 使用方法
 
 SkillKit 的核心工作流只有 3 步：**创建技能 → 路由匹配 → 执行技能**
@@ -63,11 +108,13 @@ SkillKit 的核心工作流只有 3 步：**创建技能 → 路由匹配 → �
   --triggers "写周报,周报,weekly report,总结本周工作"
 ```
 
-这条命令会自动：
+这条命令会自动在 `skills/` 目录下完成所有事情：
 - ✅ 创建 `skills/weekly-report/` 目录
-- ✅ 生成 `manifest.yaml`（技能身份证）
-- ✅ 生成 `SKILL.md`（AI 指令模板）
-- ✅ 注册到 SkillKit（立即可用）
+- ✅ 生成 `skills/weekly-report/manifest.yaml`（技能身份证）
+- ✅ 生成 `skills/weekly-report/SKILL.md`（AI 指令模板）
+- ✅ 注册到 SkillKit（立即可用，无需额外操作）
+
+> 💡 用 `create` 命令创建的技能会自动放在 `skills/` 下并自动注册，你不需要关心路径问题。
 
 ### 第 2 步：路由匹配（AI 调用）
 
