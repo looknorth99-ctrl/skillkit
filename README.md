@@ -24,7 +24,27 @@ AI: 只加载周报技能的指令，按步骤执行
 
 ### 前置要求
 
-- Go 1.18 或更高版本（[下载 Go](https://go.dev/dl/)）
+- **Go 1.18 或更高版本**
+
+如果你还没装 Go：
+
+```bash
+# macOS（用 Homebrew）
+brew install go
+
+# Linux
+wget https://go.dev/dl/go1.21.0.linux-amd64.tar.gz
+sudo tar -C /usr/local -xzf go1.21.0.linux-amd64.tar.gz
+export PATH=$PATH:/usr/local/go/bin
+
+# Windows：下载安装包 https://go.dev/dl/
+```
+
+验证 Go 安装成功：
+```bash
+go version
+# go version go1.21.0 darwin/arm64（类似输出即可）
+```
 
 ### 步骤
 
@@ -58,11 +78,21 @@ SkillKit 不是一个独立运行的程序，它是**给 AI 用的工具**。你
 
 把 SkillKit 目录下的 `SKILL.md` 文件配置为 AI 的 Skill/Rule/System Prompt：
 
-**CodeBuddy：**
+**CodeBuddy（最简单）：**
 ```
-1. 把 skillkit/ 目录放在你的项目中（或全局位置）
-2. CodeBuddy 会自动读取目录下的 SKILL.md 作为技能指令
-3. AI 就知道了怎么调用 skillkit 命令
+方法 A（推荐）：
+1. 把整个 skillkit/ 文件夹放在你项目的根目录下
+   例如: /your-project/skillkit/
+2. 就这样！CodeBuddy 会自动扫描到 SKILL.md
+3. 当你跟 AI 对话时，AI 就知道可以调用 ./skillkit 命令了
+
+方法 B（全局使用）：
+1. 把 skillkit 编译出来的可执行文件放到 PATH 中
+   cp skillkit /usr/local/bin/
+2. 在你项目的 .codebuddy/skills/ 目录下创建一个软链接或复制 SKILL.md
+   mkdir -p .codebuddy/skills/skillkit
+   cp /path/to/skillkit/SKILL.md .codebuddy/skills/skillkit/
+3. AI 就能在任何项目中调用 skillkit 命令了
 ```
 
 **Cursor / Windsurf：**
@@ -416,6 +446,115 @@ skills/
   --desc "部署前的检查清单" \
   --triggers "部署,上线,发布,deploy,上线检查"
 ```
+
+---
+
+## 🎬 完整 Demo：从零到跑通（5 分钟）
+
+假设你是一个完全的新手，以下是从安装到让 AI 用上 SkillKit 的完整过程：
+
+### 场景：让 CodeBuddy AI 学会"写周报"
+
+```bash
+# ===== 第一步：安装 =====
+
+# 确保有 Go（没有的话：brew install go）
+go version
+
+# 克隆项目
+git clone https://github.com/looknorth99-ctrl/skillkit.git
+cd skillkit
+
+# 编译
+go build -o skillkit ./cmd/skillkit/
+
+# 验证
+./skillkit --version
+# skillkit version 0.1.0 ✅
+
+
+# ===== 第二步：创建你的第一个技能 =====
+
+# 创建一个"写周报"技能
+./skillkit create \
+  --name "weekly-report" \
+  --desc "收集本周 Git 提交记录，生成工作周报" \
+  --triggers "写周报,周报,weekly report,总结本周,本周总结"
+
+# 输出：
+# ✅ 技能 weekly-report 创建成功!
+# 📁 目录: skills/weekly-report/
+# 📄 manifest.yaml ✓
+# 📄 SKILL.md ✓
+# 📋 已自动注册
+
+
+# ===== 第三步：验证技能工作正常 =====
+
+# 查看注册列表
+./skillkit list
+# 已注册技能 (1 个):
+#   weekly-report  v1.0.0  "收集本周Git提交记录，生成工作周报"
+
+# 测试路由匹配
+./skillkit route "帮我写个周报"
+# ✅ 匹配成功! 技能: weekly-report, 层级: L1, 置信度: 1.00
+
+./skillkit route "总结一下这周做了什么"
+# ✅ 匹配成功! 技能: weekly-report, 层级: L2, 置信度: 0.72
+
+./skillkit route "明天几点开会"
+# ❌ 未匹配到任何技能（正确！这不是任何技能的范围）
+
+
+# ===== 第四步：让 AI 能用上 =====
+
+# 方法：把 skillkit/ 目录放到你的项目根目录下
+# 假设你的项目在 ~/my-project/
+cp -r ../skillkit ~/my-project/skillkit
+
+# 或者如果你就在项目里开发，已经在正确位置了
+# 现在用 CodeBuddy / Cursor 打开项目，AI 自动就能看到 SKILL.md
+
+
+# ===== 第五步：使用！ =====
+
+# 现在跟 AI 说："帮我写个周报"
+# AI 会自动：
+#   1. 调用 skillkit route "帮我写个周报" → 匹配到 weekly-report
+#   2. 调用 skillkit load weekly-report → 读取技能指令
+#   3. 按指令帮你收集 git log、整理周报
+```
+
+### 想加更多技能？
+
+```bash
+# 再创建几个
+./skillkit create --name "code-review" --desc "代码审查" --triggers "审查代码,code review,帮我review"
+./skillkit create --name "deploy-check" --desc "上线前检查" --triggers "部署,上线,发布,deploy"
+./skillkit create --name "bug-fix" --desc "排查Bug思路" --triggers "报错,bug,出错了,异常"
+
+# 查看全部
+./skillkit list
+# 已注册技能 (4 个):
+#   weekly-report  v1.0.0  ...
+#   code-review    v1.0.0  ...
+#   deploy-check   v1.0.0  ...
+#   bug-fix        v1.0.0  ...
+
+# 每个技能创建后，记得编辑 skills/<name>/SKILL.md 写入具体的 AI 指令
+# 比如 skills/code-review/SKILL.md 里写：审查时关注命名、错误处理、并发安全...
+```
+
+### 常见问题
+
+| 问题 | 解决 |
+|------|------|
+| `go: command not found` | 没装 Go，运行 `brew install go`（macOS）|
+| `./skillkit: permission denied` | 运行 `chmod +x ./skillkit` |
+| AI 没有调用 skillkit | 确认 SKILL.md 在项目目录中被 AI 读取到了 |
+| 路由匹配不到 | 检查 triggers 是否覆盖了用户可能说的话 |
+| 想改技能内容 | 直接编辑 `skills/<name>/SKILL.md` 即可，无需重新注册 |
 
 ---
 
