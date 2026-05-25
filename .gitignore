@@ -1,0 +1,16 @@
+# 编译产物
+skillkit
+*.exe
+
+# 运行时数据
+.skillkit/
+
+# OS 文件
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
