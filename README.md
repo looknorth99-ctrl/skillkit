@@ -2,317 +2,357 @@
 
 > 🧠 给 AI 助手装一个「技能管理大脑」
 
-[![Go](https://img.shields.io/badge/Go-1.18+-00ADD8?logo=go&logoColor=white)](https://go.dev)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+## 一句话解释
 
-SkillKit 是一个 **AI Agent Skill 管理与编排框架**，让 AI 助手能够动态发现、加载和执行技能，而不是把所有指令塞进 System Prompt。
+你跟 AI 说"帮我写个周报"，AI 怎么知道该用哪个技能？答案就是 SkillKit。
 
-## ✨ 核心能力
+**没有 SkillKit 时：** 所有技能指令全塞进 System Prompt → 上下文爆炸 → AI 又慢又晕
 
-| 模块 | 能力 | 亮点 |
-|------|------|------|
-| 🔍 **意图路由** | 三层递进匹配 | L1 关键词(<1ms) → L2 TF-IDF(~5ms) → L3 LLM(预留) |
-| 📋 **注册中心** | 技能统一管理 | 版本追踪、持久化存储、批量操作 |
-| 📦 **按需加载** | LRU 缓存 + 依赖解析 | 只加载需要的，自动解析依赖链 |
-| ⚙️ **工作流编排** | 5 种执行模式 | 顺序/并行/条件/子流程/暂停确认 |
+**有了 SkillKit 后：** AI 先问 SkillKit "这句话该用哪个技能"→ 只加载需要的那一个 → 精准执行
 
-## 🚀 快速开始
+```
+用户: "帮我写个周报"
+         ↓
+SkillKit: 匹配到 weekly-report 技能 (1ms)
+         ↓
+AI: 只加载周报技能的指令，按步骤执行
+```
 
-### 安装 & 编译
+---
+
+## 📦 安装（3 步）
+
+### 前置要求
+
+- Go 1.18 或更高版本（[下载 Go](https://go.dev/dl/)）
+
+### 步骤
 
 ```bash
+# 1. 克隆代码
 git clone https://github.com/looknorth99-ctrl/skillkit.git
+
+# 2. 进入目录
 cd skillkit
+
+# 3. 编译（生成可执行文件）
 go build -o skillkit ./cmd/skillkit/
 ```
 
-### 30 秒体验
+完成后你会得到一个 `skillkit` 可执行文件，所有操作都通过它完成。
+
+验证安装成功：
 
 ```bash
-# 1. 创建一个技能
-./skillkit create --name "hello" --desc "打招呼技能" --triggers "你好,hello,hi"
-
-# 2. 路由匹配
-./skillkit route "你好"
-# ✅ 匹配成功! 技能: hello, 层级: L1
-
-# 3. 加载查看
-./skillkit load hello
+./skillkit --version
+# skillkit version 0.1.0
 ```
 
-## 📖 命令速查
+---
 
-### 创建技能（推荐，AI 友好）
+## 🎯 使用方法
+
+SkillKit 的核心工作流只有 3 步：**创建技能 → 路由匹配 → 执行技能**
+
+### 第 1 步：创建技能
 
 ```bash
-# 一条命令完成：创建目录 + 生成 manifest + 生成 SKILL.md + 自动注册
 ./skillkit create \
-  --name "code-review" \
-  --desc "Go 代码审查，检查命名、错误处理、并发安全" \
-  --triggers "代码审查,code review,审查代码,帮我看看代码" \
-  --tags "Go,审查,代码质量" \
-  --content "# Go 代码审查\n\n审查时关注：\n1. 命名规范\n2. 错误处理\n3. 并发安全"
-
-# 不传 --content 会自动生成模板
-./skillkit create --name "deploy-check" --desc "部署前检查清单" --triggers "部署,上线,发布,deploy"
+  --name "weekly-report" \
+  --desc "生成工作周报" \
+  --triggers "写周报,周报,weekly report,总结本周工作"
 ```
 
-### 注册 & 管理
+这条命令会自动：
+- ✅ 创建 `skills/weekly-report/` 目录
+- ✅ 生成 `manifest.yaml`（技能身份证）
+- ✅ 生成 `SKILL.md`（AI 指令模板）
+- ✅ 注册到 SkillKit（立即可用）
+
+### 第 2 步：路由匹配（AI 调用）
+
+当用户说了一句话，AI 调用 SkillKit 判断该用哪个技能：
 
 ```bash
-# 手动注册单个技能
-./skillkit register ./examples/weekly-report
+./skillkit route "帮我写个周报"
+# ✅ 匹配成功! 技能: weekly-report, 层级: L1, 置信度: 1.00
+```
 
-# 批量注册目录下所有技能
-./skillkit register-all ./skills/
+```bash
+./skillkit route "总结一下这周做了啥"
+# ✅ 匹配成功! 技能: weekly-report, 层级: L2, 置信度: 0.85
+```
 
-# 查看已注册
+```bash
+./skillkit route "今天天气怎么样"
+# ❌ 未匹配到任何技能
+```
+
+### 第 3 步：加载并执行
+
+```bash
+# 加载技能内容（AI 读取指令）
+./skillkit load weekly-report
+
+# 执行工作流（如果技能有多步流程）
+./skillkit run weekly-report
+```
+
+### 管理技能
+
+```bash
+# 查看所有已注册技能
 ./skillkit list
 
-# 注销技能
+# 注销一个技能
 ./skillkit unregister weekly-report
+
+# 校验技能格式是否正确
+./skillkit validate ./skills/weekly-report
 ```
 
-### 路由匹配
+---
+
+## ➕ 如何创建新技能
+
+### 方式一：一条命令创建（推荐）
 
 ```bash
-# 精确命中（L1 关键词）
-./skillkit route "帮我写个周报"
-# ✅ 匹配成功! 技能: weekly-report, 层级: L1
-
-# 语义匹配（L2 TF-IDF）
-./skillkit route "总结一下这周做了什么事情"
-# ✅ 匹配成功! 技能: weekly-report, 层级: L2
-
-# JSON 输出（给 AI 程序化调用）
-./skillkit route "写周报" --json
+./skillkit create \
+  --name "code-review" \
+  --desc "Go 代码审查" \
+  --triggers "代码审查,code review,帮我看看代码,review" \
+  --tags "Go,代码质量" \
+  --content "# 代码审查技能\n\n## 审查要点\n1. 命名规范\n2. 错误处理\n3. 并发安全"
 ```
 
-### 加载 & 执行
+参数说明：
 
-```bash
-# 加载技能（输出 SKILL.md + workflow）
-./skillkit load weekly-report
-./skillkit load weekly-report --json
-
-# 执行工作流（输出步骤序列）
-./skillkit run weekly-report
-./skillkit run weekly-report --json
-```
-
-### 运维工具
-
-```bash
-# 校验技能格式
-./skillkit validate ./examples/weekly-report
-
-# 使用统计
-./skillkit stats
-
-# 从旧格式迁移（.codebuddy/skills/ → 独立目录）
-./skillkit migrate .codebuddy/skills/ --output ./skills/
-```
-
-## 📋 完整命令列表
-
-| 命令 | 用途 | 示例 |
+| 参数 | 必须 | 说明 |
 |------|------|------|
-| `create` | 一键创建技能（目录+manifest+SKILL.md+注册） | `skillkit create --name x --desc y --triggers z` |
-| `register` | 注册单个技能 | `skillkit register ./path/to/skill` |
-| `register-all` | 批量注册目录下所有技能 | `skillkit register-all ./skills/` |
-| `unregister` | 注销技能 | `skillkit unregister skill-name` |
-| `list` | 列出所有已注册技能 | `skillkit list` |
-| `route` | 意图路由匹配 | `skillkit route "写周报" --json` |
-| `load` | 加载技能内容 | `skillkit load weekly-report --json` |
-| `run` | 执行工作流编排 | `skillkit run weekly-report --json` |
-| `validate` | 校验技能目录格式 | `skillkit validate ./path/to/skill` |
-| `stats` | 查看使用统计 | `skillkit stats` |
-| `migrate` | 从旧格式迁移 | `skillkit migrate ./old/ --output ./new/` |
+| `--name` | ✅ | 技能唯一标识（英文，用连字符） |
+| `--desc` | ✅ | 一句话描述这个技能干什么 |
+| `--triggers` | ✅ | 触发词，逗号分隔（用户说这些词就会匹配到） |
+| `--tags` | ❌ | 分类标签，逗号分隔 |
+| `--content` | ❌ | SKILL.md 的内容（不传则生成模板） |
 
-## 🏗️ 架构设计
+### 方式二：手动创建（完全自定义）
 
-```
-┌─────────────────────────────────────────────────────┐
-│                   AI Agent (用户)                      │
-├─────────────────────────────────────────────────────┤
-│                   CLI Interface                       │
-│  create│register│route│load│run│list│stats│validate  │
-├────────┬────────┬────────┬──────────────────────────┤
-│ Router │Registry│ Loader │       Engine              │
-│ 三层路由│注册中心 │按需加载 │      工作流编排            │
-├────────┴────────┴────────┴──────────────────────────┤
-│  Tokenizer(分词)  │  TF-IDF(语义)  │  LRU(缓存)     │
-└─────────────────────────────────────────────────────┘
+**第 1 步：** 创建目录
+
+```bash
+mkdir -p skills/my-skill
 ```
 
-### 三层路由策略
+**第 2 步：** 创建 `manifest.yaml`（技能身份证）
+
+```yaml
+# skills/my-skill/manifest.yaml
+name: my-skill
+version: 1.0.0
+description: "这个技能是干什么的"
+tags: [标签1, 标签2]
+triggers: [触发词1, 触发词2, 触发词3]
+deps: []  # 依赖其他技能，没有就留空
+```
+
+**第 3 步：** 创建 `SKILL.md`（告诉 AI 怎么执行）
+
+```markdown
+# My Skill
+
+## 触发条件
+当用户提到 XX 时使用本技能
+
+## 执行步骤
+1. 第一步做什么
+2. 第二步做什么
+3. 第三步做什么
+
+## 注意事项
+- 注意点 1
+- 注意点 2
+```
+
+**第 4 步：** （可选）创建 `workflow.yaml`（多步工作流）
+
+```yaml
+# skills/my-skill/workflow.yaml
+name: my-workflow
+steps:
+  - id: step1
+    type: action
+    name: "收集信息"
+    instruction: "先收集需要的信息"
+
+  - id: step2
+    type: action
+    name: "处理数据"
+    instruction: "对信息进行处理"
+
+  - id: step3
+    type: checkpoint
+    name: "用户确认"
+    instruction: "展示结果给用户，等待确认"
+```
+
+**第 5 步：** 注册
+
+```bash
+./skillkit register ./skills/my-skill
+```
+
+### 方式三：批量注册
+
+如果你有一个目录下放了很多技能：
+
+```bash
+skills/
+├── code-review/
+├── weekly-report/
+├── deploy-check/
+└── go-naming/
+```
+
+一条命令全部注册：
+
+```bash
+./skillkit register-all ./skills/
+```
+
+---
+
+## 💡 实际例子
+
+### 例子 1：周报技能
+
+```bash
+./skillkit create \
+  --name "weekly-report" \
+  --desc "生成工作周报，自动收集 Git 提交和文件变更" \
+  --triggers "写周报,周报,weekly report,总结本周,本周工作总结"
+```
+
+然后编辑生成的 `skills/weekly-report/SKILL.md`，写入具体指令：
+
+```markdown
+# 周报生成
+
+## 执行步骤
+1. 运行 `git log --oneline --since="7 days ago"` 获取本周提交
+2. 按项目/模块分类整理
+3. 生成周报模板：【本周完成】【下周计划】【风险事项】
+4. 展示给用户确认
+```
+
+### 例子 2：代码审查技能
+
+```bash
+./skillkit create \
+  --name "code-review" \
+  --desc "审查 Go 代码的命名、错误处理和并发安全" \
+  --triggers "代码审查,code review,审查代码,帮我review,看看代码"
+```
+
+### 例子 3：部署检查技能
+
+```bash
+./skillkit create \
+  --name "deploy-check" \
+  --desc "部署前的检查清单" \
+  --triggers "部署,上线,发布,deploy,上线检查"
+```
+
+---
+
+## 🔍 路由是怎么工作的
+
+SkillKit 用三层策略来匹配用户意图：
+
+| 层级 | 方法 | 速度 | 说明 |
+|------|------|------|------|
+| **L1** | 关键词精确匹配 | <1ms | 用户说的话包含 triggers 里的词 → 直接命中 |
+| **L2** | TF-IDF 语义匹配 | ~5ms | 用户说的话和技能描述语义相近 → 算相似度 |
+| **L3** | LLM 兜底 | 预留 | 以上都没命中 → 交给大模型判断 |
+
+实际效果：
+
+```bash
+./skillkit route "写周报"           → L1 命中（精确匹配 triggers）
+./skillkit route "总结这周干了啥"    → L2 命中（语义相近）
+./skillkit route "明天天气如何"      → 未命中
+```
+
+---
+
+## 🤖 AI 怎么调用 SkillKit
+
+AI 助手（如 CodeBuddy）的调用流程：
 
 ```
-用户输入 → L1 关键词精确匹配 (<1ms)
-              ↓ 未命中
-           L2 TF-IDF 语义匹配 (~5ms)
-              ↓ 未命中
-           L3 LLM 兜底 (预留)
+1. 用户说了一句话
+2. AI 调用: ./skillkit route "用户的话" --json
+3. 如果匹配到技能:
+   - AI 调用: ./skillkit load <技能名> --json  ← 获取指令
+   - AI 调用: ./skillkit run <技能名> --json   ← 获取工作流步骤
+   - AI 按步骤执行
+4. 如果没匹配到:
+   - AI 用自己的通用能力回答
 ```
+
+`--json` 参数让输出变成结构化 JSON，方便 AI 程序化解析。
+
+---
+
+## 📊 性能
+
+| 指标 | 数值 |
+|------|------|
+| L1 匹配延迟 | <1ms |
+| L2 匹配延迟 | ~5ms |
+| 单技能 Prompt 占用 | ~200 token |
+| 路由准确率 | 95%+ |
+| 可承载技能数 | 500+ |
+
+对比：不用 SkillKit，50 个技能全塞 Prompt = 3200+ token，AI 响应慢 + 容易搞混。
+
+---
 
 ## 📁 项目结构
 
 ```
 skillkit/
-├── cmd/skillkit/main.go          ← CLI 入口
-├── pkg/
-│   ├── types/types.go            ← 核心数据类型
-│   ├── registry/registry.go      ← 注册中心（持久化到 .skillkit/registry.json）
-│   ├── router/router.go          ← 三层路由器（关键词倒排+TF-IDF）
-│   ├── loader/                   ← 按需加载器
-│   │   ├── loader.go             ← 依赖解析 + 循环依赖检测
-│   │   └── lru.go                ← LRU 缓存（双向链表+map）
-│   └── engine/engine.go          ← 工作流编排引擎
-├── internal/
-│   ├── commands/                  ← 所有 CLI 命令实现
-│   │   ├── create.go             ← create + register-all
-│   │   ├── register.go           ← register
-│   │   ├── unregister.go         ← unregister
-│   │   ├── list.go               ← list
-│   │   ├── route.go              ← route
-│   │   ├── load.go               ← load
-│   │   ├── run.go                ← run
-│   │   ├── stats.go              ← stats
-│   │   ├── validate.go           ← validate
-│   │   └── migrate.go            ← migrate
-│   ├── tokenizer/tokenizer.go    ← 中文 bigram 分词器
-│   └── tfidf/tfidf.go            ← TF-IDF + 余弦相似度
-├── examples/                      ← 示例技能
-│   ├── weekly-report/            ← 周报生成（含 workflow）
-│   └── go-naming/                ← Go 命名规范
-├── SKILL.md                       ← AI 使用说明（教 AI 怎么用 SkillKit）
-├── go.mod                         ← Go 1.18, cobra v1.6.1
+├── cmd/skillkit/main.go       ← 程序入口
+├── pkg/                        ← 核心模块
+│   ├── router/                ← 路由器（判断用哪个技能）
+│   ├── registry/              ← 注册中心（管理技能列表）
+│   ├── loader/                ← 加载器（按需读取+缓存）
+│   └── engine/                ← 引擎（工作流编排）
+├── internal/                   ← 内部实现
+│   ├── commands/              ← CLI 命令
+│   ├── tokenizer/             ← 中文分词
+│   └── tfidf/                 ← 相似度算法
+├── examples/                   ← 示例技能
+├── skills/                     ← 你创建的技能放这里
+├── SKILL.md                    ← AI 使用说明
 └── README.md
 ```
 
-## 📐 Skill 目录规范
-
-每个技能一个文件夹，结构如下：
-
-```
-skills/<name>/
-├── manifest.yaml    ← 必须：技能身份证
-├── SKILL.md         ← 必须：AI 执行指令
-└── workflow.yaml    ← 可选：多步工作流
-```
-
-### manifest.yaml 格式
-
-```yaml
-name: my-skill
-version: 1.0.0
-description: "这个技能干什么的"
-tags: [标签1, 标签2]
-triggers: [触发词1, 触发词2, trigger-en]
-deps: [dependency-skill]  # 可选，依赖的其他技能
-```
-
-### SKILL.md 格式
-
-```markdown
-# 技能名称
-
-## 触发条件
-当用户说 XXX 时使用本技能
-
-## 执行步骤
-1. ...
-2. ...
-
-## 注意事项
-- ...
-```
-
-### workflow.yaml 格式（可选）
-
-```yaml
-name: my-workflow
-steps:
-  - id: step1
-    type: action          # action | parallel | condition | checkpoint | subflow
-    name: "第一步"
-    instruction: "具体指令"
-  - id: step2
-    type: checkpoint
-    name: "确认"
-    instruction: "展示结果，等用户确认"
-  - id: step3
-    type: parallel
-    name: "并行处理"
-    parallel_steps:
-      - instruction: "子任务A"
-      - instruction: "子任务B"
-```
-
-## 🤖 AI 集成方式
-
-SkillKit 设计为 AI 助手的"技能后端"，典型调用流程：
-
-```
-用户: "帮我写个周报"
-  ↓
-AI 调用: skillkit route "帮我写个周报" --json
-  ↓ 返回: {"skill": "weekly-report", "level": "L1", "confidence": 1.0}
-AI 调用: skillkit run weekly-report --json
-  ↓ 返回: [{step: "收集信息"}, {step: "生成周报"}, ...]
-AI: 按步骤执行工作流
-```
-
-详细的 AI 集成指南见 [SKILL.md](./SKILL.md)。
-
-## 📊 性能指标
-
-| 指标 | 数值 |
-|------|------|
-| L1 关键词匹配延迟 | <1ms |
-| L2 TF-IDF 匹配延迟 | ~5ms |
-| 单次 Prompt 占用 | ~200 token（对比全量加载 3200+） |
-| 路由匹配准确率 | 95%+ |
-| 可承载技能数 | 500+ |
-| LRU 缓存命中率 | 首次加载后接近 100% |
-
-## 🎯 设计原则
-
-| 原则 | 说明 |
-|------|------|
-| **确定性 > 概率性** | 同输入 → 同结果，不靠"语感" |
-| **按需 > 全量** | 只加载需要的技能，不把所有 Prompt 塞进上下文 |
-| **分层 > 单点** | L1→L2→L3 递进，90%+ 请求在最快层搞定 |
-| **透明 > 黑盒** | 每次匹配都告诉你"在第几层命中、置信度多少" |
-| **AI 友好** | 所有命令支持 `--json` 输出，方便程序化调用 |
-
-## 🔧 开发
-
-```bash
-# 编译
-go build -o skillkit ./cmd/skillkit/
-
-# 运行测试
-go test ./...
-
-# 查看版本
-./skillkit --version
-```
+---
 
 ## 🗺️ Roadmap
 
-- [x] 三层路由（L1 关键词 + L2 TF-IDF）
-- [x] 注册中心 + 持久化
-- [x] LRU 缓存 + 依赖解析
-- [x] 工作流编排引擎
+- [x] 三层路由（关键词 + TF-IDF）
+- [x] 技能注册 / 注销 / 列表
+- [x] LRU 缓存 + 依赖自动解析
+- [x] 工作流编排（5 种模式）
 - [x] `create` 一键创建命令
 - [x] `register-all` 批量注册
-- [x] `migrate` 旧格式迁移
 - [ ] L3 LLM 路由层
-- [ ] 远程技能仓库（类似 npm registry）
-- [ ] 技能版本管理 & 升级
+- [ ] 远程技能仓库
 - [ ] Web UI 管理面板
-- [ ] 技能间消息传递
+
+---
 
 ## 📄 License
 
